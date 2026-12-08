@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { loadSearchResults } from './pagination.mjs';
 import {
   dedupeStores,
   extractStoreId,
@@ -61,7 +62,25 @@ try {
     await triggerSearch(page);
     await settle(page, Number(config.settleMilliseconds ?? 4000));
     await saveStageDiagnostics(page, `after-search-${safeFilePart(new URL(startUrl).pathname)}`);
-    await collectDomStores(page, stores, Number(config.maxPaginationSteps ?? 250));
+    const maxSteps = Number(config.maxPaginationSteps ?? 250);
+    if (await page.locator('[infinite-scroll]').count()) {
+      try {
+        const expected = await loadSearchResults(page, maxSteps);
+        // The JSON response contains coordinates and shop types. Wait for its
+        // asynchronous parser even if the final cards are already visible.
+        const deadline = Date.now() + 10_000;
+        while (dedupeStores(stores).length < expected && Date.now() < deadline) {
+          await page.waitForTimeout(200);
+        }
+        const actual = dedupeStores(stores).length;
+        if (actual !== expected) throw new Error(`検索結果 ${expected}件に対して取得 ${actual}件`);
+      } catch (error) {
+        await saveDiagnostics(page, networkLog, dedupeStores(stores), error.message);
+        throw error;
+      }
+    } else {
+      await collectDomStores(page, stores, maxSteps);
+    }
     console.log(`現在の取得件数: ${dedupeStores(stores).length}`);
     if (dedupeStores(stores).length >= minimumStoreCount) break;
   }

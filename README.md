@@ -1,17 +1,17 @@
 # 遊戯王 OTS 自動更新マップ
 
-KONAMI CARD GAME NETWORKの店舗検索画面をPlaywrightで確認し、日本の店舗をJSON化してGoogle Maps JavaScript APIで表示する構成です。GitHub Actionsを毎日実行し、店舗の追加・削除・変更を地図へ反映します。
+KONAMI CARD GAME NETWORKの店舗検索画面をPlaywrightで確認し、日本の店舗をJSON化してGoogle Maps JavaScript APIで表示する構成です。GitHub Actionsを毎週実行し、店舗の追加・削除・変更を地図へ反映します。
 
 > **重要** 公式ページには掲載データの無断転用・転載を禁じる表示があります。公開・第三者配布を行う前に、KONAMIへ利用目的と取得頻度を伝えて許可条件を確認してください。本プロジェクトは、許可済みの利用または個人検証を前提とする技術テンプレートです。
 
 ## 仕組み
 
-1. GitHub Actionsが毎日03:17（日本時間）に起動
-2. Playwrightが店舗検索ページを開き、画面上の店舗リンクとJSON通信を収集
+1. GitHub Actionsが毎週月曜03:17（日本時間）に起動
+2. Playwrightが検索結果の総件数までスクロールし、JSON通信から店舗を収集
 3. 店舗ID・名称・住所・電話・座標を正規化
 4. 座標がない新規店舗だけGoogle Geocoding APIで住所から座標化
 5. `docs/stores.json`を更新し、GitHub PagesのGoogleマップへ反映
-6. 取得件数が50件未満になった場合は異常とみなし、既存地図を上書きしない
+6. 取得件数が50件未満の場合や、無限スクロールの検索総件数と一致しない場合は、既存地図を上書きしない
 
 ## 導入手順
 
@@ -67,7 +67,7 @@ GitHubの **Actions → Update OTS map → Run workflow** を実行します。
 
 - Source: **GitHub Actions**
 
-日次更新ワークフローが、更新後の `docs` フォルダーをGitHub Pagesへ直接デプロイします。
+週次更新ワークフローが、更新後の `docs` フォルダーをGitHub Pagesへ直接デプロイします。
 
 表示URLは通常、次の形式です。
 
@@ -82,6 +82,7 @@ Node.js 20以上を使用します。
 ```bash
 npm install
 npx playwright install chromium
+node --test tests/pagination.test.mjs
 npm run scrape
 GEOCODING_API_KEY=キー npm run geocode
 npm run validate
@@ -102,7 +103,8 @@ KONAMI側の画面構造や通信形式が変わると取得が停止する可�
 主な調整箇所：
 
 - `config/scrape.json`: 候補URL、最低件数、待機時間
-- `scripts/scrape.mjs`: 同意ボタン・国選択・検索・ページ送り
+- `scripts/scrape.mjs`: 同意ボタン・国選択・検索・取得件数の確認
+- `scripts/pagination.mjs`: 無限スクロールと検索総件数の確認
 - `scripts/lib.mjs`: JSON項目名の候補
 
 検索結果が非常に少ない地域だけを対象にする場合は、`.github/workflows/update-map.yml` と `config/scrape.json` の最低件数を同じ値へ変更してください。
@@ -116,5 +118,5 @@ Google マイマップはCSVやスプレッドシートを読み込めますが�
 - GitHub Actionsの定期実行は、混雑時に遅れる場合があります。
 - 公開リポジトリは長期間活動がないと、定期ワークフローが停止する場合があります。
 - Google Maps PlatformはAPIキーと請求先設定が必要です。予算アラート・API上限を設定してください。
-- 取得頻度は1日1回に抑えています。短時間の大量アクセスへ変更しないでください。
+- 定期取得は週1回です。短時間の大量アクセスへ変更しないでください。
 - 店舗名・住所等の利用条件、商標表記、プライバシー、データ保持条件は権利者と各APIの規約に従ってください。
