@@ -3,8 +3,8 @@ name: Update and deploy OTS map
 on:
   workflow_dispatch:
   schedule:
-    # 毎日 03:17 JST（前日18:17 UTC）
-    - cron: '17 18 * * *'
+    # 毎週月曜 03:17 JST（日曜18:17 UTC）
+    - cron: '17 18 * * 0'
 
 permissions:
   contents: write
